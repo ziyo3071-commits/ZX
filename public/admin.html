@@ -1,13 +1,14 @@
 <!DOCTYPE html>
 <html lang="uz"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>Admin</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f6f1ea;color:#3a2e2a;font-family:Georgia,serif;padding:20px}
+body{margin:0;color-scheme:light;background:#f6f1ea;color:#3a2e2a;font-family:Georgia,serif;padding:20px}
 #app{max-width:640px;margin:0 auto}
 h2,h3{font-weight:400}
-input[type=text],input[type=password]{width:100%;padding:10px;border:1px solid #cdbfae;border-radius:8px;background:#fffaf3;font:inherit;margin:4px 0 12px}
+input[type=text],input[type=password]{width:100%;padding:10px;border:1px solid #cdbfae;border-radius:8px;background:#fffaf3;color:#3a2e2a;-webkit-text-fill-color:#3a2e2a;font:inherit;margin:4px 0 12px}
 .row{display:flex;gap:10px;align-items:center;margin-bottom:10px}
 .row img{width:64px;height:64px;object-fit:cover;border-radius:6px}
 .row input{flex:1;margin:0!important}
@@ -20,9 +21,9 @@ const $=id=>document.getElementById(id),A=$('app');
 const J={'Content-Type':'application/json'};
 async function api(u,o){const r=await fetch(u,o);if(r.status===401){login();throw 0}return r.json()}
 function login(){
-  A.innerHTML='<h2>Admin kirish</h2><input type="password" id="pw" placeholder="Parol"><button class="big" id="lg">Kirish</button><p id="er"></p>';
+  A.innerHTML='<h2>Admin kirish</h2><input type="password" id="pw" placeholder="Parol" autocomplete="current-password"><label><input type="checkbox" id="sh"> Parolni ko‘rsatish</label><p><button class="big" id="lg">Kirish</button></p><p id="er"></p>';
   const go=async()=>{const r=await fetch('/api/login',{method:'POST',headers:J,body:JSON.stringify({password:$('pw').value})});r.ok?panel():$('er').textContent='Parol noto‘g‘ri'};
-  $('lg').onclick=go;$('pw').onkeydown=e=>e.key==='Enter'&&go();
+  $('sh').onchange=e=>$('pw').type=e.target.checked?'text':'password';$('lg').onclick=go;$('pw').onkeydown=e=>e.key==='Enter'&&go();
 }
 const comp=f=>new Promise(res=>{const i=new Image();i.onload=()=>{const k=Math.min(1,1600/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.toBlob(res,'image/jpeg',.85)};i.src=URL.createObjectURL(f)});
 async function panel(){
