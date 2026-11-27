@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="uz"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f1ea;color:#3a2e2a;font-family:Georgia,serif;padding:20px}
+#app{max-width:640px;margin:0 auto}
+h2,h3{font-weight:400}
+input[type=text],input[type=password]{width:100%;padding:10px;border:1px solid #cdbfae;border-radius:8px;background:#fffaf3;font:inherit;margin:4px 0 12px}
+.row{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.row img{width:64px;height:64px;object-fit:cover;border-radius:6px}
+.row input{flex:1;margin:0!important}
+button{font:inherit;cursor:pointer}
+.big{background:#3a2e2a;color:#f6f1ea;border:0;border-radius:999px;padding:12px 28px}
+.sm{background:#fffaf3;border:1px solid #cdbfae;border-radius:8px;padding:8px 12px}
+</style></head><body><div id="app"></div>
+<script>
+const $=id=>document.getElementById(id),A=$('app');
+const J={'Content-Type':'application/json'};
+async function api(u,o){const r=await fetch(u,o);if(r.status===401){login();throw 0}return r.json()}
+function login(){
+  A.innerHTML='<h2>Admin kirish</h2><input type="password" id="pw" placeholder="Parol"><button class="big" id="lg">Kirish</button><p id="er"></p>';
+  const go=async()=>{const r=await fetch('/api/login',{method:'POST',headers:J,body:JSON.stringify({password:$('pw').value})});r.ok?panel():$('er').textContent='Parol noto‘g‘ri'};
+  $('lg').onclick=go;$('pw').onkeydown=e=>e.key==='Enter'&&go();
+}
+const comp=f=>new Promise(res=>{const i=new Image();i.onload=()=>{const k=Math.min(1,1600/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.toBlob(res,'image/jpeg',.85)};i.src=URL.createObjectURL(f)});
+async function panel(){
+  await api('/api/check');
+  const D=await (await fetch('/api/museum')).json();
+  A.innerHTML='<h2>Muzey sozlamalari</h2><p><a href="/" target="_blank">Muzeyni ko‘rish →</a></p><label>Sarlavha</label><input type="text" id="at"><label>Qisqa matn</label><input type="text" id="as"><button class="sm" id="sv">Matnni saqlash</button><h3>Rasmlar</h3><div id="pl"></div><input type="file" id="af" accept="image/*" multiple><h3>Qo‘shiq</h3><div id="sn"></div><input type="file" id="aso" accept="audio/*"><p id="st"></p>';
+  $('at').value=D.title;$('as').value=D.sub||'';
+  $('sv').onclick=async()=>{await api('/api/save',{method:'POST',headers:J,body:JSON.stringify({title:$('at').value,sub:$('as').value})});$('st').textContent='Saqlandi ✓'};
+  D.photos.forEach(p=>{
+    const r=document.createElement('div');r.className='row';
+    const im=new Image();im.src='/uploads/'+p.file;
+    const c=document.createElement('input');c.type='text';c.placeholder='Rasm izohi';c.value=p.cap||'';
+    c.onchange=()=>api('/api/photos/'+p.id,{method:'PUT',headers:J,body:JSON.stringify({cap:c.value})});
+    const x=document.createElement('button');x.className='sm';x.textContent='✕';
+    x.onclick=async()=>{if(confirm('O‘chirilsinmi?')){await api('/api/photos/'+p.id,{method:'DELETE'});panel()}};
+    r.append(im,c,x);$('pl').append(r);
+  });
+  $('af').onchange=async e=>{
+    for(const f of e.target.files){$('st').textContent='Yuklanmoqda: '+f.name;const fd=new FormData();fd.append('photo',await comp(f),'p.jpg');await api('/api/photos',{method:'POST',body:fd})}
+    panel();
+  };
+  $('sn').textContent=D.song?'Qo‘shiq yuklangan ✓':'Qo‘shiq yo‘q';
+  if(D.song){const x=document.createElement('button');x.className='sm';x.textContent='Qo‘shiqni o‘chirish';x.onclick=async()=>{await api('/api/song',{method:'DELETE'});panel()};$('sn').append(' ',x)}
+  $('aso').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('st').textContent='Qo‘shiq yuklanmoqda…';const fd=new FormData();fd.append('song',f);await api('/api/song',{method:'POST',body:fd});panel()};
+}
+panel().catch(()=>{});
+</script></body></html>

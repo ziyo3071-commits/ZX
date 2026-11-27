@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="uz"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Muzey</title>
+<style>
+:root{--bg:#f6f1ea;--ink:#3a2e2a}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:Georgia,serif;overflow:hidden}
+#land{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:14px}
+#land h1{font-size:clamp(2rem,8vw,3.6rem);margin:0;font-weight:400}
+#land p{margin:0;opacity:.7;max-width:30ch}
+.big{font:inherit;background:var(--ink);color:var(--bg);border:0;border-radius:999px;padding:14px 34px;font-size:1.05rem;margin-top:10px;cursor:pointer}
+#c{position:fixed;inset:0}
+#hud{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);display:none;justify-content:space-between;padding:0 18px;pointer-events:none}
+#hud button{pointer-events:auto;width:58px;height:58px;border-radius:50%;border:0;background:rgba(58,46,42,.8);color:#f6f1ea;font-size:22px;touch-action:none}
+#hud div{display:flex;gap:10px}
+#lb{position:fixed;inset:0;background:rgba(20,14,12,.92);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#f6f1ea;padding:16px}
+#lb img{max-width:100%;max-height:80%;border-radius:4px}
+</style></head><body>
+<div id="land"><h1 id="t"></h1><p id="s"></p><button class="big" id="go">Muzeyga kirish</button></div>
+<div id="c"></div>
+<div id="hud"><button id="mu">♪</button><div><button id="bk">↓</button><button id="fw">↑</button></div></div>
+<div id="lb"><img id="li" alt=""><div id="lc"></div></div>
+<audio id="au" loop></audio>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+fetch('/api/museum').then(r=>r.json()).then(D=>{
+  document.title=D.title;$('t').textContent=D.title;$('s').textContent=D.sub||'';
+  if(D.song)$('au').src='/uploads/'+D.song;
+  $('go').onclick=()=>{if(D.song)$('au').play().catch(()=>{});start(D)};
+  $('mu').onclick=()=>{const a=$('au');a.paused?a.play():a.pause()};
+});
+function start(D){
+  $('land').style.display='none';$('hud').style.display='flex';
+  const P=D.photos,n=P.length,W=10,L=Math.max(14,Math.ceil(n/2)*4+6);
+  const r=new THREE.WebGLRenderer({antialias:true});
+  r.setPixelRatio(Math.min(devicePixelRatio,2));r.setSize(innerWidth,innerHeight);$('c').appendChild(r.domElement);
+  const s=new THREE.Scene();s.background=new THREE.Color(0xf6f1ea);s.fog=new THREE.Fog(0xf6f1ea,8,32);
+  const cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,60);cam.rotation.order='YXZ';cam.position.set(0,1.6,L/2-2);
+  s.add(new THREE.AmbientLight(0xffffff,.85));
+  for(let z=L/2-4;z>-L/2;z-=8){const l=new THREE.PointLight(0xfff1dd,.5,12);l.position.set(0,3.6,z);s.add(l)}
+  const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.9});
+  const plane=(w,h,c,x,y,z,ry,rx)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat(c));m.position.set(x,y,z);m.rotation.y=ry||0;m.rotation.x=rx||0;s.add(m)};
+  plane(W,L,0xd9c7ad,0,0,0,0,-Math.PI/2);plane(W,L,0xfaf6f0,0,4,0,0,Math.PI/2);
+  plane(L,4,0xefe6d8,-W/2,2,0,Math.PI/2);plane(L,4,0xefe6d8,W/2,2,0,-Math.PI/2);
+  plane(W,4,0xefe6d8,0,2,-L/2);plane(W,4,0xefe6d8,0,2,L/2,Math.PI);
+  const txt=(str,w,h,px,col)=>{const c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*h/w);const g=c.getContext('2d');g.fillStyle=col[0];g.fillRect(0,0,c.width,c.height);g.fillStyle=col[1];g.font=px+'px Georgia';g.textAlign='center';g.textBaseline='middle';g.fillText(str,c.width/2,c.height/2,c.width-40);return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}))};
+  const tt=txt(D.title,6,1.5,110,['#efe6d8','#3a2e2a']);tt.position.set(0,2.6,-L/2+.02);s.add(tt);
+  const picks=[],tl=new THREE.TextureLoader();
+  P.forEach((p,i)=>{
+    const left=i%2===0,z=L/2-5-Math.floor(i/2)*4;
+    tl.load('/uploads/'+p.file,t=>{
+      const a=t.image.width/t.image.height;let w=2.4,h=w/a;if(h>2){h=2;w=h*a}
+      const g=new THREE.Group();
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(w+.2,h+.2,.06),mat(0x3a2e2a)));
+      const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t}));m.position.z=.04;m.userData.i=i;g.add(m);picks.push(m);
+      if(p.cap){const c=txt(p.cap,w,.3,44,['#f6f1ea','#3a2e2a']);c.position.set(0,-(h/2+.4),.04);g.add(c)}
+      g.position.set(left?-W/2+.04:W/2-.04,1.9,z);g.rotation.y=left?Math.PI/2:-Math.PI/2;s.add(g);
+    });
+  });
+  let yaw=0,pit=0,keys={},dn=null,mv=0;
+  addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+  const hold=(id,k)=>{const b=$(id);b.onpointerdown=()=>keys[k]=1;b.onpointerup=b.onpointerleave=()=>keys[k]=0};hold('fw','w');hold('bk','s');
+  const cv=r.domElement;
+  cv.addEventListener('pointerdown',e=>{dn={x:e.clientX,y:e.clientY};mv=0});
+  addEventListener('pointermove',e=>{if(!dn)return;const dx=e.clientX-dn.x,dy=e.clientY-dn.y;mv+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.005;pit=Math.max(-.6,Math.min(.6,pit-dy*.004));dn={x:e.clientX,y:e.clientY}});
+  cv.addEventListener('pointerup',e=>{if(dn&&mv<6){const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1),cam);const h=rc.intersectObjects(picks)[0];if(h){const p=P[h.object.userData.i];$('li').src='/uploads/'+p.file;$('lc').textContent=p.cap||'';$('lb').style.display='flex'}}});
+  addEventListener('pointerup',()=>dn=null);
+  $('lb').onclick=()=>$('lb').style.display='none';
+  addEventListener('resize',()=>{r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
+  (function loop(){requestAnimationFrame(loop);
+    const sp=.06*((keys.w||keys.arrowup)?1:(keys.s||keys.arrowdown)?-1:0);
+    if(keys.arrowleft||keys.a)yaw+=.03;if(keys.arrowright||keys.d)yaw-=.03;
+    cam.rotation.set(pit,yaw,0);
+    cam.position.x=Math.max(-W/2+.8,Math.min(W/2-.8,cam.position.x-Math.sin(yaw)*sp));
+    cam.position.z=Math.max(-L/2+1,Math.min(L/2-1,cam.position.z-Math.cos(yaw)*sp));
+    r.render(s,cam)})();
+}
+</script></body></html>
