@@ -12,6 +12,7 @@ const mk=kind=>multer({storage:multer.diskStorage({destination:DIR,filename:(q,f
   fileFilter:(q,f,cb)=>cb(null,f.mimetype.startsWith(kind+'/')),limits:{fileSize:25*1024*1024}});
 const upPhoto=mk('image'),upSong=mk('audio');
 app.use(express.json());
+app.get('/three.min.js',(q,r)=>r.sendFile(path.join(__dirname,'node_modules','three','build','three.min.js')));
 app.use('/uploads',express.static(DIR,{maxAge:'7d'}));
 app.use(express.static(path.join(__dirname,'public')));
 app.get('/admin',(q,r)=>r.sendFile(path.join(__dirname,'public','admin.html')));
